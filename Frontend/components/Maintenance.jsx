@@ -6,8 +6,8 @@ function MaintenancePage() {
       <section className="maintenance-card" aria-labelledby="maintenance-title">
         <div className="maintenance-brand">
           <img
-            src="./public/assets/insavenote-high-resolution-logo.png"
-            alt=""
+            src="https://i.ibb.co/NgKRYhFk/insavenote-high-resolution-logo.png"
+            alt="insavenote-high-resolution-logo"
             className="maintenance-logo"
           />
           <span>InSaveNote</span>

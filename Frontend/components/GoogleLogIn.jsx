@@ -61,8 +61,8 @@ function GoogleLogIn({ open, onClose }) {
 
         <img
           className="auth-popup-logo"
-          src="./public/assets/insavenote-high-resolution-logo.png"
-          alt="InSaveNote"
+          src="https://i.ibb.co/NgKRYhFk/insavenote-high-resolution-logo.png"
+          alt="insavenote-high-resolution-logo"
         />
         <h2 id="auth-title">Sign in to your account</h2>
 
