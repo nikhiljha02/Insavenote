@@ -1,0 +1,180 @@
+/* Skeleton colors (light + dark) */
+:root {
+  --sk1: #e6eaf1;
+  --sk2: #f4f6fa;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sk1: #262d3c;
+    --sk2: #313a4d;
+  }
+}
+:root[data-theme="dark"] {
+  --sk1: #262d3c;
+  --sk2: #313a4d;
+}
+
+/* Shimmer block: add className="sk" to anything that should pulse */
+.sk {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--sk1) 25%,
+    var(--sk2) 50%,
+    var(--sk1) 75%
+  );
+  background-size: 200% 100%;
+  animation: sk-shimmer 1.4s linear infinite;
+}
+@keyframes sk-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
+  }
+}
+.sk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Sidebar */
+.sk-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.sk-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 34px;
+}
+.sk-ico {
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  flex: none;
+}
+.sk-line {
+  height: 12px;
+  min-width: 0;
+}
+.sk-head {
+  height: 11px;
+  width: 60px;
+  margin: 14px 0 2px 6px;
+}
+
+/* Top bar */
+.sk-title {
+  height: 22px;
+  width: 140px;
+  margin-right: auto;
+}
+.sk-seg {
+  width: 92px;
+  height: 38px;
+  border-radius: 12px;
+}
+.sk-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.sk-av {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+
+/* Greeting + search */
+.sk-hello {
+  height: 16px;
+  width: 130px;
+  margin: 10px 0 12px;
+}
+.sk-search {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 54px;
+  padding: 0 18px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.sk-search .sk-ico {
+  border-radius: 50%;
+}
+
+/* Section header */
+.sk-sech {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  margin: 30px 0 16px;
+}
+.sk-ring {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.sk-name {
+  height: 16px;
+  width: 110px;
+}
+.sk-plus {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+
+/* Cards (reuses the app's .card and .grid) */
+.sk-card {
+  border-top: 4px solid var(--line);
+  cursor: default;
+  pointer-events: none;
+}
+.sk-body {
+  flex: 1;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sk-t {
+  height: 18px;
+  margin-bottom: 6px;
+}
+.sk-l {
+  height: 12px;
+}
+.sk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 12px 20px;
+  background: var(--field);
+}
+.sk-fd {
+  height: 11px;
+  width: 90px;
+}
+.sk-fk {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}

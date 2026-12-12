@@ -11,8 +11,16 @@
   padding: clamp(1.25rem, 5vw, 4rem);
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 12% 18%, rgba(243, 215, 122, 0.2), transparent 30%),
-    radial-gradient(ellipse at 88% 82%, rgba(191, 224, 213, 0.24), transparent 28%),
+    radial-gradient(
+      ellipse at 12% 18%,
+      rgba(243, 215, 122, 0.2),
+      transparent 30%
+    ),
+    radial-gradient(
+      ellipse at 88% 82%,
+      rgba(191, 224, 213, 0.24),
+      transparent 28%
+    ),
     var(--maintenance-bg);
   color: var(--maintenance-text);
   font-family: var(--ui, system-ui, sans-serif);

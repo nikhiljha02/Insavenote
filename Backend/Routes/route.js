@@ -1,75 +1,62 @@
 import { Router } from "express";
-import bcrypt from "bcryptjs";
 import { OAuth2Client } from "google-auth-library";
-import { query } from "../database/db.js";
+import User from "../model/userSchema.js";
+import {
+  createSession,
+  destroySession,
+  getSessionUserId,
+} from "../middleware/sessionCookie.js";
 
 const router = Router();
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-function regenerateSession(req) {
-  return new Promise((resolve, reject) => {
-    req.session.regenerate((error) => (error ? reject(error) : resolve()));
-  });
-}
-
-function saveSession(req) {
-  return new Promise((resolve, reject) => {
-    req.session.save((error) => (error ? reject(error) : resolve()));
-  });
-}
-
-async function startUserSession(req, userId) {
-  await regenerateSession(req);
-  req.session.userId = userId;
-  await saveSession(req);
-}
-
-function publicUser(row) {
+function publicUser(user) {
   return {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    picture: row.picture || "",
+    id: String(user._id),
+    name: user.name,
+    email: user.email,
+    picture: user.picture || "",
   };
 }
 
-router.post("/logout", (req, res, next) => {
-  req.session.destroy((error) => {
-    if (error) return next(error);
-    res.clearCookie("connect.sid", {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-    });
-    return res.json({ message: "Logged out successfully" });
-  });
-});
-
-router.get("/getMe", async (req, res, next) => {
+router.post("/logout", async (req, res) => {
   try {
-    if (!req.session.userId) {
-      return res.status(401).json({ message: "Not authenticated" });
-    }
-
-    const { rows } = await query(
-      "SELECT id, name, email, picture FROM users WHERE id = $1",
-      [req.session.userId],
-    );
-    if (!rows[0]) {
-      return res.status(401).json({ message: "User not found" });
-    }
-    return res.json({ clientUser: publicUser(rows[0]) });
+    await destroySession(req, res);
+    return res.json({ message: "Logged out successfully" });
   } catch (error) {
-    return next(error);
+    console.error("Logout error:", error.message);
+    return res.status(500).json({ message: "Logout failed" });
   }
 });
 
-router.post("/google", async (req, res, next) => {
+router.get("/getMe", async (req, res) => {
   try {
-    const { credential } = req.body;
+    const userId = await getSessionUserId(req);
+    if (!userId) return res.status(401).json({ message: "Not authenticated" });
+
+    const user = await User.findById(userId).lean();
+    if (!user) {
+      await destroySession(req, res);
+      return res.status(401).json({ message: "User not found" });
+    }
+    return res.json({ clientUser: publicUser(user) });
+  } catch (error) {
+    console.error("Get current user error:", error.message);
+    return res.status(500).json({ message: "Could not restore your session" });
+  }
+});
+
+router.post("/google", async (req, res) => {
+  try {
+    // console.log(req);
+    const { credential } = req.body || {};
     if (typeof credential !== "string" || credential.length > 10000) {
       return res.status(400).json({ message: "Google credential is required" });
+    }
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      return res
+        .status(503)
+        .json({ message: "Google sign-in is not configured" });
     }
 
     const ticket = await googleClient.verifyIdToken({
@@ -77,47 +64,57 @@ router.post("/google", async (req, res, next) => {
       audience: process.env.GOOGLE_CLIENT_ID,
     });
     const payload = ticket.getPayload();
-
     if (!payload?.sub || !payload.email || payload.email_verified !== true) {
       return res
         .status(401)
         .json({ message: "Google account could not be verified" });
     }
 
-    const googleId = payload.sub;
     const email = payload.email.trim().toLowerCase();
-    let dbUser;
-    try {
-      const result = await query(
-        `INSERT INTO users ("googleId", name, email, picture)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT ("googleId") DO UPDATE
-         SET name = EXCLUDED.name,
-             email = EXCLUDED.email,
-             picture = EXCLUDED.picture
-         RETURNING id, name, email, picture`,
-        [googleId, payload.name || email, email, payload.picture || ""],
-      );
-      dbUser = result.rows[0];
-    } catch (error) {
-      if (error.code !== "23505") throw error;
+    const existingEmailUser = await User.findOne({ email })
+      .select("googleId")
+      .lean();
+    if (existingEmailUser && existingEmailUser.googleId !== payload.sub) {
       return res.status(409).json({
         message:
-          "An account with this email already exists. Sign in using your existing method and link Google securely.",
+          "An account with this email already exists. Sign in using its existing method.",
       });
     }
 
-    await startUserSession(req, dbUser.id);
-    return res.json({ user: publicUser(dbUser) });
+    const user = await User.findOneAndUpdate(
+      { googleId: payload.sub },
+      {
+        $set: {
+          name: payload.name || email,
+          email,
+          picture: payload.picture || "",
+        },
+      },
+      {
+        new: true,
+        upsert: true,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      },
+    );
+
+    await createSession(res, user._id);
+    return res.json({ user: publicUser(user) });
   } catch (error) {
-    console.error("Google login error:", error.message);
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        message:
+          "An account with this email already exists. Sign in using its existing method.",
+      });
+    }
     if (
       error.message?.includes("Wrong recipient") ||
       error.message?.includes("Invalid token")
     ) {
       return res.status(401).json({ message: "Invalid Google credential" });
     }
-    return next(error);
+    console.error("Google login error:", error.message);
+    return res.status(500).json({ message: "Google sign-in failed" });
   }
 });
 

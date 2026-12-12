@@ -1,9 +1,5 @@
-
-import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
-import { createApp } from "./app.js";
-
-const app = createApp(env);
+import app from "./app.js";
 
 app.listen(3000);
 

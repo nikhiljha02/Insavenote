@@ -1,11 +1,32 @@
-# Backend setup
+# InSaveNote API
 
-The backend connects to Neon PostgreSQL through `DATABASE_URL`. Copy `.env.example` to `.env` and set your Neon connection string, session secret, and Google OAuth client ID.
+This API uses Express and MongoDB through Mongoose. The Mongoose models in `model/` replace the PostgreSQL tables and SQL queries. The routes preserve the endpoints and JSON fields used by the React frontend.
 
-On startup, the backend runs `database/schema.sql` to create or add the application tables and indexes, then encrypts any existing plaintext notes. The session store uses the same Neon connection and creates `user_sessions` when needed.
+## Run locally
 
-Set `NOTES_ENCRYPTION_KEY` to a dedicated 32-byte key encoded as base64 (generate one with `openssl rand -base64 32`). AES-256-GCM encrypts note text before it is written to Neon. Keep the same key in local and deployment environment settings; changing or losing it makes encrypted notes unreadable. Existing plaintext notes are migrated automatically at startup.
+1. From this directory, copy `.env.example` to `.env` and set the MongoDB URI, Google client ID, and secrets.
+2. Keep `NOTES_ENCRYPTION_KEY` the same anywhere existing encrypted notes are moved. Generate new keys with `openssl rand -base64 32`.
+3. Install and start the API:
 
-Google profile image URLs are stored in `users.picture`; Neon is used only for database storage.
+   ```sh
+   npm install
+   npm start
+   ```
 
-The schema setup does not copy existing rows from Supabase. Export and import previous users and notes separately if you need them in Neon.
+The API listens on port `8080` by default. `GET /api/health` reports whether MongoDB is connected.
+
+The frontend calls `http://localhost:8080` by default in development. Set `VITE_API_URL` in the frontend build environment when the API runs at another URL, and add the deployed frontend origin to `FRONTEND_URL` or `FRONTEND_LIVE_URL` on the backend. If the frontend and API are on separate sites, set `COOKIE_SAME_SITE=None`; production cookies then require HTTPS.
+
+## Frontend routes
+
+- `POST /api/auth/google`, `GET /api/auth/getMe`, `POST /api/auth/logout`
+- `GET /note/notes`, `PUT /note/state`, `POST /note/entry`, `PATCH /note/edit`, `DELETE /note/delete`
+- `POST /note/lock`, `POST /note/unlock`, `POST /note/forget-password`, `POST /note/reset-password`
+
+Sessions use a random HTTP-only cookie backed by MongoDB, with a seven-day expiry and server-side revocation on logout. Notes are encrypted with AES-256-GCM before they are stored. Note lock passwords/PINs are bcrypt hashes. Reset tokens are stored as SHA-256 hashes, expire after five minutes, and are one-time use. The active `NotesApp.jsx` screen syncs notes and sections through `PUT /note/state`; the other frontend's per-note endpoints remain available.
+
+`RESEND_API_KEY` and `RESEND_FROM` are optional until users need password reset emails. Set a verified sender address with your Resend account.
+
+## Existing PostgreSQL data
+
+This backend connects to MongoDB and does not copy rows from PostgreSQL automatically. Export/import existing users and notes separately if you need to retain them; keep each user's MongoDB ID consistent across their notes. Encrypted note text can be read when the same `NOTES_ENCRYPTION_KEY` is configured.

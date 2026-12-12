@@ -6,7 +6,7 @@ function MaintenancePage() {
       <section className="maintenance-card" aria-labelledby="maintenance-title">
         <div className="maintenance-brand">
           <img
-            src="/assets/insavenote-high-resolution-logo.png"
+            src="./public/assets/insavenote-high-resolution-logo.png"
             alt=""
             className="maintenance-logo"
           />
@@ -29,8 +29,8 @@ function MaintenancePage() {
         </div>
 
         <p className="maintenance-eyebrow">
-          <span className="maintenance-status-dot" />
-          A little maintenance in progress
+          <span className="maintenance-status-dot" />A little maintenance in
+          progress
         </p>
         <h1 id="maintenance-title">We’ll be back soon.</h1>
         <p className="maintenance-description">

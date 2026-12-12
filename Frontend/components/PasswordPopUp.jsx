@@ -8,6 +8,8 @@ const passwordRegex =
 function PasswordPopUp({ mode, intent = mode, noteId, onClose, onSuccess }) {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
@@ -15,6 +17,7 @@ function PasswordPopUp({ mode, intent = mode, noteId, onClose, onSuccess }) {
   const passwordRef = useRef(null);
   const isLocking = mode === "lock";
   const isDeleting = intent === "delete";
+  const isRemovingLock = intent === "remove-lock";
 
   useEffect(() => {
     passwordRef.current?.focus();
@@ -54,7 +57,13 @@ function PasswordPopUp({ mode, intent = mode, noteId, onClose, onSuccess }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ noteId, password }),
+        body: JSON.stringify({
+          noteId,
+          ...(isLocking || !/^\d{4}$/.test(password)
+            ? { password }
+            : { pin: password }),
+          ...(isRemovingLock && { removeLock: true }),
+        }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -137,7 +146,9 @@ function PasswordPopUp({ mode, intent = mode, noteId, onClose, onSuccess }) {
             ? "Lock this note"
             : isDeleting
               ? "Unlock to delete"
-              : "Unlock your note"}
+              : isRemovingLock
+                ? "Remove note password"
+                : "Unlock your note"}
         </h2>
         <p
           className="password-modal-description"
@@ -147,31 +158,44 @@ function PasswordPopUp({ mode, intent = mode, noteId, onClose, onSuccess }) {
             ? "Choose an 8–12-character password with uppercase and lowercase letters, a number, and a special character."
             : isDeleting
               ? "Enter this note’s password to confirm deletion."
-              : "Enter the password you used to protect this note."}
+              : isRemovingLock
+                ? "Enter this note’s password to remove its protection."
+                : "Enter the password you used to protect this note."}
         </p>
 
         <form onSubmit={submitPassword}>
           <label className="password-field-label" htmlFor="note-password">
             Password
           </label>
-          <input
-            ref={passwordRef}
-            id="note-password"
-            className="password-field"
-            type="password"
-            value={password}
-            minLength={isLocking ? 8 : undefined}
-            maxLength={isLocking ? 12 : undefined}
-            placeholder="`8+ chars: A-Z, a-z, 0-9, special`"
-            autoComplete={isLocking ? "new-password" : "current-password"}
-            onChange={(event) => {
-              setPassword(event.currentTarget.value);
-              setError("");
-            }}
-            disabled={loading}
-            required
-          />
-          {!isLocking && !isDeleting && (
+          <div className="password-reveal-wrap">
+            <input
+              ref={passwordRef}
+              id="note-password"
+              className="password-field"
+              type={showPassword ? "text" : "password"}
+              value={password}
+              minLength={isLocking ? 8 : undefined}
+              maxLength={isLocking ? 12 : undefined}
+              placeholder={isLocking ? "Use a strong password" : "Enter your password"}
+              autoComplete={isLocking ? "new-password" : "current-password"}
+              onChange={(event) => {
+                setPassword(event.currentTarget.value);
+                setError("");
+              }}
+              disabled={loading}
+              required
+            />
+            <button
+              className="password-visibility-toggle"
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((visible) => !visible)}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+          {!isLocking && !isDeleting && !isRemovingLock && (
             <button
               className="password-forgot"
               type="button"
@@ -200,21 +224,32 @@ function PasswordPopUp({ mode, intent = mode, noteId, onClose, onSuccess }) {
               >
                 Confirm password
               </label>
-              <input
-                id="note-password-confirm"
-                className="password-field"
-                type="password"
-                value={confirmation}
-                minLength={8}
-                maxLength={12}
-                autoComplete="new-password"
-                onChange={(event) => {
-                  setConfirmation(event.currentTarget.value);
-                  setError("");
-                }}
-                disabled={loading}
-                required
-              />
+              <div className="password-reveal-wrap">
+                <input
+                  id="note-password-confirm"
+                  className="password-field"
+                  type={showConfirmation ? "text" : "password"}
+                  value={confirmation}
+                  minLength={8}
+                  maxLength={12}
+                  autoComplete="new-password"
+                  onChange={(event) => {
+                    setConfirmation(event.currentTarget.value);
+                    setError("");
+                  }}
+                  disabled={loading}
+                  required
+                />
+                <button
+                  className="password-visibility-toggle"
+                  type="button"
+                  aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"}
+                  aria-pressed={showConfirmation}
+                  onClick={() => setShowConfirmation((visible) => !visible)}
+                >
+                  {showConfirmation ? "Hide" : "Show"}
+                </button>
+              </div>
             </>
           )}
 
@@ -244,7 +279,9 @@ function PasswordPopUp({ mode, intent = mode, noteId, onClose, onSuccess }) {
                   ? "Lock note"
                   : isDeleting
                     ? "Unlock and delete"
-                    : "Unlock note"}
+                    : isRemovingLock
+                      ? "Remove password"
+                      : "Unlock note"}
             </button>
           </div>
         </form>

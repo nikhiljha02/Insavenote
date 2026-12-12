@@ -1,94 +1,107 @@
 import express from "express";
 import cors from "cors";
-import cookieParser from "cookie-parser";
-import session from "express-session";
-import connectPgSimple from "connect-pg-simple";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
+import mongoose from "mongoose";
 import authRoute from "./Routes/route.js";
 import notesRoute from "./Routes/noteRoute.js";
-import pool from "./database/db.js";
-import { query } from "./database/db.js";
-import { KVSessionStore } from "./runtime/kvSessionStore.js";
-import { runWithContext } from "./runtime/context.js";
+import connectDatabase, { disconnectDatabase } from "./database/db.js";
 
-const PgSessionStore = connectPgSimple(session);
+const app = express();
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// Serialize requests sharing this isolate's Mongoose connection.
+let requestQueue = Promise.resolve();
 
-export function createApp(workerEnv = null) {
-  const app = express();
-  const isWorker = Boolean(workerEnv);
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  process.env.FRONTEND_LIVE_URL,
+  "http://localhost:5173",
+]
+  .filter(Boolean)
+  .flatMap((origin) => origin.split(",").map((item) => item.trim()));
 
-  app.set("trust proxy", 1);
-  app.disable("x-powered-by");
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use(express.json({ limit: "64kb" }));
+app.use(express.urlencoded({ extended: false, limit: "64kb" }));
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin))
+        return callback(null, true);
+      return callback(new Error("Origin is not allowed by CORS"));
+    },
+    credentials: true,
+  }),
+);
 
-  app.use((req, res, next) => {
-    runWithContext({ env: workerEnv }, next);
+app.use(async (req, res, next) => {
+  let release;
+  let cleanupPromise;
+
+  const previousRequest = requestQueue;
+
+  requestQueue = new Promise((resolve) => {
+    release = resolve;
   });
 
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
-  app.use(cookieParser());
+  await previousRequest;
 
-  if (!isWorker) {
-    app.use(express.static(path.join(__dirname, "public")));
-  }
-
-  app.use(
-    cors({
-      origin: process.env.FRONTEND_LIVE_URL || "http://localhost:5173",
-      credentials: true,
-    }),
-  );
-
-  app.use(
-    session({
-      name: "connect.sid",
-      store: isWorker
-        ? new KVSessionStore()
-        : new PgSessionStore({
-            pool,
-            tableName: "user_sessions",
-            createTableIfMissing: true,
-            disableTouch: true,
-          }),
-      secret: process.env.SESSION_SECRET,
-      resave: false,
-      saveUninitialized: false,
-      cookie: {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "none",
-        maxAge: 1000 * 60 * 60 * 24 * 7,
-      },
-    }),
-  );
-
-  app.get("/api/health", async (req, res) => {
-    const start = Date.now();
-
-    try {
-      const dbStart = Date.now();
-      await query("SELECT 1");
-
-      res.json({
-        status: "success",
-        databaseTime: `${Date.now() - dbStart}ms`,
-        totalTime: `${Date.now() - start}ms`,
-      });
-    } catch (error) {
-      console.error("Health check error:", error.message);
-      res.status(500).json({
-        message: "Database connection failed",
-      });
+  const cleanup = () => {
+    if (!cleanupPromise) {
+      cleanupPromise = disconnectDatabase()
+        .catch((error) => {
+          console.error("MongoDB disconnect error:", error.message);
+        })
+        .finally(() => {
+          release();
+        });
     }
+
+    return cleanupPromise;
+  };
+
+  const originalEnd = res.end.bind(res);
+  let ending = false;
+
+  res.end = (...args) => {
+    if (ending) return res;
+
+    ending = true;
+
+    cleanup().then(() => {
+      originalEnd(...args);
+    });
+
+    return res;
+  };
+
+  try {
+    await connectDatabase();
+    next();
+  } catch (error) {
+    await cleanup();
+    next(error);
+  }
+});
+
+app.get("/api/health", (_req, res) => {
+  const connected = mongoose.connection.readyState === 1;
+  return res.status(connected ? 200 : 503).json({
+    status: connected ? "success" : "unavailable",
+    database: connected ? "connected" : "disconnected",
   });
+});
 
-  app.use("/api/auth", authRoute);
-  app.use("/note", notesRoute);
+app.use("/api/auth", authRoute);
+app.use("/note", notesRoute);
 
-  return app;
-}
+app.use((_req, res) => res.status(404).json({ message: "Route not found" }));
+
+app.use((error, _req, res, _next) => {
+  if (error.message === "Origin is not allowed by CORS") {
+    return res.status(403).json({ message: "Origin is not allowed" });
+  }
+  console.error("Unhandled API error:", error.message);
+  return res.status(500).json({ message: "Internal server error" });
+});
+
+export default app;

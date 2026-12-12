@@ -7,6 +7,8 @@ function ResetNotePasswordPage() {
   const [searchParams] = useSearchParams();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -142,22 +144,33 @@ function ResetNotePasswordPage() {
             >
               New password
             </label>
-            <input
-              ref={passwordRef}
-              id="reset-note-password"
-              className="password-field"
-              type="password"
-              value={password}
-              minLength={8}
-              maxLength={128}
-              autoComplete="new-password"
-              onChange={(event) => {
-                setPassword(event.currentTarget.value);
-                setError("");
-              }}
-              disabled={loading}
-              required
-            />
+            <div className="password-reveal-wrap">
+              <input
+                ref={passwordRef}
+                id="reset-note-password"
+                className="password-field"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                onChange={(event) => {
+                  setPassword(event.currentTarget.value);
+                  setError("");
+                }}
+                disabled={loading}
+                required
+              />
+              <button
+                className="password-visibility-toggle"
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
 
             <label
               className="password-field-label"
@@ -165,21 +178,32 @@ function ResetNotePasswordPage() {
             >
               Confirm new password
             </label>
-            <input
-              id="confirm-reset-note-password"
-              className="password-field"
-              type="password"
-              value={confirmation}
-              minLength={8}
-              maxLength={128}
-              autoComplete="new-password"
-              onChange={(event) => {
-                setConfirmation(event.currentTarget.value);
-                setError("");
-              }}
-              disabled={loading}
-              required
-            />
+            <div className="password-reveal-wrap">
+              <input
+                id="confirm-reset-note-password"
+                className="password-field"
+                type={showConfirmation ? "text" : "password"}
+                value={confirmation}
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                onChange={(event) => {
+                  setConfirmation(event.currentTarget.value);
+                  setError("");
+                }}
+                disabled={loading}
+                required
+              />
+              <button
+                className="password-visibility-toggle"
+                type="button"
+                aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"}
+                aria-pressed={showConfirmation}
+                onClick={() => setShowConfirmation((visible) => !visible)}
+              >
+                {showConfirmation ? "Hide" : "Show"}
+              </button>
+            </div>
 
             {error && (
               <p className="password-modal-error" role="alert">
